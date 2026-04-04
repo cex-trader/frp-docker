@@ -75,7 +75,13 @@ fi
 
 # 启动服务
 cd "$WORK_DIR"
-docker compose build --build-arg REGISTRY_MIRROR=${REGISTRY_MIRROR:-docker.io}
+BUILD_ARGS="--build-arg REGISTRY_MIRROR=${REGISTRY_MIRROR:-docker.io}"
+FRP_TAR=$(ls frp_*.tar.gz 2>/dev/null | head -1)
+if [ -n "$FRP_TAR" ]; then
+    echo ">>> 检测到本地文件: ${FRP_TAR}，跳过下载"
+    BUILD_ARGS="${BUILD_ARGS} --build-arg FRP_LOCAL_FILE=${FRP_TAR}"
+fi
+docker compose build $BUILD_ARGS
 docker compose up -d
 
 echo ""
