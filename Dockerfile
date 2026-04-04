@@ -1,4 +1,5 @@
-FROM alpine:3.20
+ARG REGISTRY_MIRROR=docker.io
+FROM ${REGISTRY_MIRROR}/library/alpine:3.20
 
 ARG FRP_VERSION=0.37.1
 
