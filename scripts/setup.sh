@@ -97,7 +97,7 @@ fi
 
 # 启动服务
 cd "$WORK_DIR"
-docker compose build
+docker compose build --build-arg REGISTRY_MIRROR=${REGISTRY_MIRROR:-docker.io}
 docker compose up -d
 
 # 获取公网 IP
