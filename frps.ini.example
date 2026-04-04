@@ -1,0 +1,13 @@
+[common]
+bind_addr = 0.0.0.0
+bind_port = 7000
+
+dashboard_addr = 0.0.0.0
+dashboard_port = 7900
+dashboard_user = xym
+dashboard_pwd = CHANGE_ME
+
+vhost_http_port = 8080
+
+log_level = info
+log_max_days = 3

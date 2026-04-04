@@ -1,0 +1,9 @@
+services:
+  frpc:
+    build: .
+    container_name: frpc
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./frpc.ini:/etc/frp/frpc.ini:ro
+    command: frpc -c /etc/frp/frpc.ini

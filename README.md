@@ -1,0 +1,154 @@
+# FRP 部署指南
+
+基于 [frp](https://github.com/fatedier/frp) v0.37.1 的 Docker 部署方案，用于内网穿透。
+
+## 目录结构
+
+```
+frp/
+├── Dockerfile                  # 构建镜像（下载 frp 二进制）
+├── docker-compose.yml          # 服务端 compose
+├── docker-compose.client.yml   # 客户端 compose
+├── frps.ini.example            # 服务端配置模板
+├── frpc.ini.example            # 客户端配置模板
+├── .gitignore
+├── scripts/
+│   ├── setup.sh                # 服务端一键部署
+│   └── setup-client.sh         # 客户端一键部署
+└── README.md
+```
+
+---
+
+## 服务端部署
+
+### 前置条件
+
+- 一台云服务器（Debian/Ubuntu）
+- 防火墙/安全组放行对应端口（TCP）
+
+### 一键部署（推荐）
+
+```bash
+cd frp
+bash scripts/setup.sh
+```
+
+脚本会自动完成：安装 Docker、交互式配置、构建镜像、启动服务。
+
+部署完成后需在防火墙/安全组放行以下端口：
+- 绑定端口（默认 7000）
+- Dashboard 端口（默认 7900）
+- HTTP 虚拟主机端口（默认 8080）
+- 客户端配置中的 remote_port
+
+### 手动部署
+
+```bash
+cp frps.ini.example frps.ini
+# 编辑 frps.ini，修改密码等配置
+docker compose build
+docker compose up -d
+```
+
+### 常用操作
+
+```bash
+# 查看日志
+docker compose logs -f
+
+# 停止
+docker compose down
+
+# 重启（修改配置后）
+docker compose up -d
+
+# 重新构建
+docker compose build && docker compose up -d
+```
+
+### Dashboard
+
+部署完成后可通过浏览器访问 Dashboard：
+
+```
+http://服务器IP:7900
+```
+
+使用配置中设置的用户名和密码登录。
+
+---
+
+## 客户端部署
+
+### 一键部署（推荐）
+
+```bash
+cd frp
+bash scripts/setup-client.sh
+```
+
+### 手动部署
+
+```bash
+cp frpc.ini.example frpc.ini
+# 编辑 frpc.ini，填入服务器信息和代理规则
+docker compose -f docker-compose.client.yml build
+docker compose -f docker-compose.client.yml up -d
+```
+
+### 代理规则示例
+
+编辑客户端配置文件添加代理规则：
+
+```ini
+[common]
+server_addr = 服务器IP
+server_port = 7000
+
+# SSH 穿透
+[ssh]
+type = tcp
+local_ip = 127.0.0.1
+local_port = 22
+remote_port = 6000
+
+# Web 服务穿透
+[web]
+type = http
+local_ip = 127.0.0.1
+local_port = 80
+custom_domains = example.com
+
+# 多个本地服务
+[mysql]
+type = tcp
+local_ip = 127.0.0.1
+local_port = 3306
+remote_port = 6001
+```
+
+修改配置后重启客户端：
+
+```bash
+cd /opt/frp-client
+docker compose restart
+```
+
+---
+
+## 故障排查
+
+```bash
+# 查看服务端日志
+cd /opt/frp && docker compose logs -f
+
+# 查看客户端日志
+cd /opt/frp-client && docker compose logs -f
+
+# 检查端口连通性
+nc -zv 服务器IP 7000
+
+# 检查防火墙
+sudo iptables -L -n | grep 7000
+```
