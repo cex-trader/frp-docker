@@ -2,3 +2,13 @@ frps.ini
 frpc.ini
 .env
 .omc/
+
+# Local build and validation artifacts
+scripts/fixtures/
+scripts/compatibility-result.json
+__pycache__/
+*.pyc
+evidence/
+trivy-*.json
+compat-*.json
+release.json
