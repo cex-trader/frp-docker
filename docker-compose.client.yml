@@ -1,9 +1,15 @@
 services:
   frpc:
-    build: .
-    container_name: frpc
+    image: ${FRPC_IMAGE:?Set FRPC_IMAGE to the private frp stable image}
+    platform: ${FRPC_PLATFORM:-linux/amd64}
+    container_name: ${FRPC_CONTAINER_NAME:-frpc}
     restart: unless-stopped
     network_mode: host
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
     volumes:
       - ./frpc.ini:/etc/frp/frpc.ini:ro
-    command: frpc -c /etc/frp/frpc.ini
+    command: ["frpc", "-c", "/etc/frp/frpc.ini"]

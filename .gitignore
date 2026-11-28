@@ -12,3 +12,8 @@ evidence/
 trivy-*.json
 compat-*.json
 release.json
+
+.local/
+validated-image.tar.gz*
+archive-recipient.pem
+candidate.json

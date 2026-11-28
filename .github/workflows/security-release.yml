@@ -67,6 +67,28 @@ jobs:
           cp scripts/compatibility-result.json compat-empty.json
       - name: Validate coverage, patches and protocol evidence
         run: python3 scripts/release_security.py validate
+      - name: Export the validated image for transport recovery
+        run: python3 scripts/release_security.py export
+      - name: Encrypt the recovery image archive
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          IMAGE_ARCHIVE_RECIPIENT: ${{ secrets.IMAGE_ARCHIVE_RECIPIENT }}
+        run: python3 scripts/release_security.py seal
+      - name: Retain the exact validated image and evidence before publication
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: validated-image-${{ github.sha }}
+          retention-days: 14
+          compression-level: 0
+          path: |
+            validated-image.tar.gz.cms
+            candidate.json
+            trivy-image.json
+            trivy-dependencies.json
+            compat-*.json
+            scripts/compatibility-result.json
+          if-no-files-found: error
       - name: Log in to private ACR
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6
@@ -85,6 +107,11 @@ jobs:
           IMAGE_REPOSITORY: ${{ secrets.ACR_IMAGE }}
           IMAGE_TAG: sha-${{ github.sha }}
         run: python3 scripts/check_private_image.py
+      - name: Promote the verified private release to stable
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          ACR_IMAGE: ${{ secrets.ACR_IMAGE }}
+        run: python3 scripts/release_security.py promote
       - name: Upload validation and immutable release evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

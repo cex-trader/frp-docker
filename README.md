@@ -1,6 +1,6 @@
 # FRP 部署指南
 
-基于 [frp](https://github.com/fatedier/frp) v0.37.1 的 Docker 部署方案，用于内网穿透。
+基于 [frp](https://github.com/fatedier/frp) v0.72.0 的 Docker 部署方案，用于内网穿透。
 
 ## 目录结构
 
@@ -170,3 +170,31 @@ Set `FRPS_IMAGE` to the full private
 ports, credentials, mounts and network before changing the image. Deploy one
 service at a time with an independent rollback timer, then verify real traffic.
 The workflow publishes images; it does not restart production automatically.
+
+
+## macOS Docker Desktop 访问端
+
+使用发布流程验证后的私有 `stable` 镜像。在 `.env` 中设置 `FRPC_IMAGE=仓库地址:stable`，
+将现有访问端配置保存在已被 Git 忽略的 `frpc.ini`。保留 `[common] token` 和各 STCP `sk`。
+当前发布平台为 `linux/amd64`，Apple Silicon 使用 Docker Desktop 的兼容运行能力。
+
+```bash
+./scripts/update-client.sh
+```
+
+更新脚本会拉取镜像，先用临时端口检查访问链路，再重建正式容器；失败时恢复旧镜像和生成配置。
+SSH/VNC 规则校验协议响应，其他 STCP 规则校验 TCP 连接。新增 STCP visitor 会自动生成端口映射。
+容器内访问端监听 `0.0.0.0`，Mac 端口始终只发布到 `127.0.0.1`。
+私密运行配置和回滚记录位于已被 Git 忽略的 `.local/`，权限为仅当前用户可读。
+初次从原生客户端迁移应先做好独立回滚，释放旧进程的端口后再启动容器。
+
+生成配置后，也可以手动更新：
+
+```bash
+docker compose -f docker-compose.client.yml -f .local/compose.client.mac.json pull
+docker compose -f docker-compose.client.yml -f .local/compose.client.mac.json up -d
+```
+
+`stable` 只在提交镜像经过扫描、协议校验和私有性检查后提升，且与提交镜像保持相同摘要。
+提交 SHA 标签及发布证据继续保留，用于定位具体版本和回滚。发布前还加密保存经过校验的镜像归档，
+用于在镜像仓库传输中断时恢复同一份产物；恢复时必须使用接收方私钥解密，并核对归档、配置和扫描报告哈希。配置仓库 secret `IMAGE_ARCHIVE_RECIPIENT` 为接收方公开证书；私钥只保留在接收设备，禁止提交。
