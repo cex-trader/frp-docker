@@ -152,3 +152,21 @@ nc -zv 服务器IP 7000
 # 检查防火墙
 sudo iptables -L -n | grep 7000
 ```
+
+
+## Validated private security releases
+
+GitHub Actions builds Linux amd64 images on pull requests and main. It scans the
+runtime OS and embedded application dependencies, scans the patched lockfiles,
+and tests TCP/UDP compatibility with deployed legacy versions before publication.
+HIGH/CRITICAL findings, missing scan coverage or failed protocol checks block release.
+Only main publishes the exact scanned image to a pre-created **private** ACR repo.
+Configure repository secrets `ACR_REGISTRY`, `ACR_USERNAME`, `ACR_PASSWORD`, `ACR_IMAGE`.
+The full commit tag is immutable; `release.json` in the workflow artifact records
+its registry digest and scan hashes. Anonymous manifest access must be denied.
+
+Set `FRPS_IMAGE` to the full private
+`repository@sha256:...` value. Back up the existing deployment and preserve its
+ports, credentials, mounts and network before changing the image. Deploy one
+service at a time with an independent rollback timer, then verify real traffic.
+The workflow publishes images; it does not restart production automatically.
