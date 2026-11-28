@@ -1,6 +1,6 @@
 services:
   frps:
-    build: .
+    image: ${FRPS_IMAGE:?Set FRPS_IMAGE to the validated ACR image digest}
     container_name: frps
     restart: unless-stopped
     ports:
