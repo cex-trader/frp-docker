@@ -99,7 +99,7 @@ try:
         client = work / ('frpc-' + suffix + '.ini')
         server.write_text('[common]\nbind_addr = 0.0.0.0\nbind_port = 7000\ntoken = ' + auth_token + '\nlog_file = console\ndashboard_addr = 0.0.0.0\ndashboard_port = 7900\ndashboard_user = fixture\ndashboard_pwd = ' + token + '\n')
         client.write_text('[common]\nserver_addr = frps\nserver_port = 7000\ntoken = ' + auth_token + '\nlog_file = console\n[echo-tcp]\ntype = tcp\nlocal_ip = ' + echo_ip + '\nlocal_port = 18080\nremote_port = 17100\n[echo-udp]\ntype = udp\nlocal_ip = ' + echo_ip + '\nlocal_port = 18081\nremote_port = 17101\n[echo-stcp]\ntype = stcp\nsk = '+token+'\nlocal_ip = '+echo_ip+'\nlocal_port = 18080\n[echo-stcp-visitor]\ntype = stcp\nrole = visitor\nserver_name = echo-stcp\nsk = '+token+'\nbind_addr = 0.0.0.0\nbind_port = 17102\n')
-        server.chmod(0o600)
+        server.chmod(0o644)
         # Synthetic credentials only; parent directory remains mode 0700.
         client.chmod(0o644)
         srv = run('server', os.environ.get('CANDIDATE_IMAGE', 'release-scan:local'), ['frps', '-c', '/etc/frp/frps.ini'],
