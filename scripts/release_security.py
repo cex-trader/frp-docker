@@ -44,6 +44,10 @@ def validate_dependencies(report, kind):
     expected = 'npm' if kind == 'frp' else 'cargo'
     if not any(r.get('Type') == expected and r.get('Packages') for r in results):
         raise ValueError('Missing frontend or Rust lockfile scan')
+    if kind == 'frp':
+        names = {p['Name'] for r in results if r.get('Type') == 'npm' for p in r.get('Packages', [])}
+        if not {'brace-expansion', 'shell-quote', 'svgo', 'undici'}.issubset(names):
+            raise ValueError('Missing development dependency scan coverage')
 
 
 def docker(*args, raw=False):

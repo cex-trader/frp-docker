@@ -7,6 +7,9 @@ ADD --checksum=sha256:20e2249c2b17cb7624317b0a9a0baed06c80c547d27568d18a32c78e46
 RUN tar -xzf /tmp/source.tar.gz --strip-components=1 -C /src
 RUN --mount=type=cache,target=/root/.npm cd web \
     && npm pkg set devDependencies.vue=3.5.42 overrides.vue=3.5.42 overrides.source-map-js=1.2.2 overrides.vite=7.3.7 \
+       'overrides.brace-expansion@1=1.1.20' 'overrides.brace-expansion@2=2.1.6' 'overrides.brace-expansion@5=5.0.11' \
+       overrides.shell-quote=1.11.0 'overrides.svgo@3=3.3.5' overrides.undici=7.30.1 \
+    && mv package-lock.json /tmp/upstream-web-package-lock.json \
     && npm install --package-lock-only --ignore-scripts
 RUN --mount=type=cache,target=/root/.npm cd web && npm ci && npm run build --workspace frps && npm run build --workspace frpc
 RUN --mount=type=cache,target=/go/pkg/mod go get github.com/go-jose/go-jose/v4@v4.1.9 && go mod tidy && go mod download
@@ -24,5 +27,5 @@ FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0
 RUN apk add --no-cache --upgrade ca-certificates libcrypto3=3.5.9-r1 libssl3=3.5.9-r1
 COPY --from=build /out/frps /out/frpc /usr/local/bin/
 WORKDIR /etc/frp
-LABEL org.opencontainers.image.version="0.72.0-selfhosts-r2"
+LABEL org.opencontainers.image.version="0.72.0-selfhosts-r3"
 CMD ["frps", "-c", "/etc/frp/frps.ini"]
