@@ -170,6 +170,12 @@ try:
     else:
         raise ValueError(kind)
     result['passed'] = True
+except BaseException:
+    for name in containers:
+        state = subprocess.run(['docker', 'inspect', '--format', '{{json .State}}', name], capture_output=True, text=True)
+        log = subprocess.run(['docker', 'logs', '--tail', '30', name], capture_output=True, text=True)
+        print(name, state.stdout, log.stdout, log.stderr, flush=True)
+    raise
 finally:
     for name in containers:
         logs = subprocess.run(['docker', 'logs', name], capture_output=True, text=True)
