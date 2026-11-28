@@ -31,6 +31,11 @@ class ReleaseGateTests(unittest.TestCase):
   with self.assertRaises(ValueError): gate.validate_report(self.report,self.image,'sslocal')
  def test_absent_lockfile_coverage_blocks(self):
   with self.assertRaises(ValueError): gate.validate_dependencies({'SchemaVersion':2,'Results':[]},'frp')
+ def test_production_only_lockfile_scan_blocks(self):
+  with self.assertRaises(ValueError):
+   gate.validate_dependencies({'SchemaVersion':2,'Results':[{'Type':'npm','Packages':[{'Name':'vue','Version':'3.5.42'}]}]},'frp')
+ def test_development_lockfile_coverage_passes(self):
+  gate.validate_dependencies({'SchemaVersion':2,'Results':[{'Type':'npm','Packages':[{'Name':n,'Version':'patched'} for n in ('brace-expansion','shell-quote','svgo','undici')]}]},'frp')
  def test_wrong_platform_blocks(self):
   self.image['Architecture']='arm64'
   with self.assertRaises(ValueError): gate.validate_report(self.report,self.image,'frp')
