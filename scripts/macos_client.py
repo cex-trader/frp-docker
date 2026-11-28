@@ -76,7 +76,7 @@ def prepare():
 
 
 def compose(*args, extra=None, timeout=180):
-    command_line = ['docker', 'compose', '--project-directory', str(ROOT), '-f', str(ROOT / 'docker-compose.client.yml'), '-f', str(OVERRIDE)]
+    command_line = ['docker', 'compose', '--project-directory', str(ROOT), '--env-file', str(ROOT / '.env'), '-f', str(ROOT / 'docker-compose.client.yml'), '-f', str(OVERRIDE)]
     if extra:
         command_line += ['-f', str(extra)]
     return command(command_line + list(args), timeout=timeout)
@@ -143,15 +143,17 @@ def update():
     previous = json.loads(old.stdout)[0] if old.returncode == 0 else None
     if previous:
         labels = previous['Config'].get('Labels') or {}
-        if labels.get('com.docker.compose.service') != 'frpc':
+        if labels.get('com.docker.compose.service') != 'frpc' or labels.get('com.docker.compose.project.working_dir') != str(ROOT):
             raise ValueError('Existing container is not a managed frpc service')
         tag = 'local/frpc-macos-rollback:' + stamp
         command(['docker', 'tag', previous['Image'], tag])
         (backup / 'rollback.json').write_text(json.dumps({'services': {'frpc': {'image': tag, 'pull_policy': 'never'}}}))
+    deployment_started = False
     try:
         print('Pulling the published image and checking temporary visitor ports', flush=True)
         compose('pull', 'frpc', timeout=600)
         canary(ports)
+        deployment_started = True
         compose('up', '-d', '--no-deps', '--no-build', '--pull', 'never', '--force-recreate', 'frpc')
         result = {'passed': True, 'probes': probe(ports)}
         (LOCAL / 'last-update.json').write_text(json.dumps(result, indent=2))
@@ -162,8 +164,17 @@ def update():
                 saved = backup / path.name
                 if saved.exists():
                     shutil.copy2(saved, path)
-            compose('up', '-d', '--no-deps', '--no-build', '--pull', 'never', '--force-recreate', 'frpc', extra=backup / 'rollback.json')
-            print('Update failed; previous image and generated configuration restored', file=sys.stderr)
+            if deployment_started:
+                compose('up', '-d', '--no-deps', '--no-build', '--pull', 'never', '--force-recreate', 'frpc', extra=backup / 'rollback.json')
+                print('Update failed; previous image and generated configuration restored', file=sys.stderr)
+            else:
+                print('Pull or canary failed; active container was not restarted', file=sys.stderr)
+        elif deployment_started:
+            created = subprocess.run(['docker', 'inspect', name], capture_output=True, text=True)
+            if created.returncode == 0:
+                container = json.loads(created.stdout)[0]
+                if container['State']['Running'] and (container['Config'].get('Labels') or {}).get('com.docker.compose.project.working_dir') == str(ROOT):
+                    command(['docker', 'stop', '--time', '5', name])
         raise
 
 
