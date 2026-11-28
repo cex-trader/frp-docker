@@ -22,6 +22,41 @@ frp/
 
 ## 服务端部署
 
+### 使用公开镜像（无需登录）
+
+GitHub Actions 在 `main` 通过漏洞扫描、依赖校验和 TCP/UDP/STCP 兼容性测试后，
+将同一份 Linux amd64 镜像发布到 GitHub Container Registry：
+
+```bash
+docker pull ghcr.io/cex-trader/frp-docker:latest
+```
+
+`latest` 和 `stable` 指向最近通过校验的版本；`sha-<完整提交 SHA>` 用于固定版本。
+部署时也可使用 `ghcr.io/cex-trader/frp-docker@sha256:<摘要>` 固定镜像内容。
+当前只发布 `linux/amd64`，Apple Silicon 需使用 `--platform linux/amd64`。
+镜像包含 `frps` 和 `frpc`，运行配置通过挂载提供，不包含用户的 token、密码或实际部署配置。
+
+使用本项目的 Compose 文件时，在 `.env` 中设置：
+
+```dotenv
+FRPS_IMAGE=ghcr.io/cex-trader/frp-docker:stable
+FRPC_IMAGE=ghcr.io/cex-trader/frp-docker:stable
+```
+
+服务端运行示例（先编辑 `frps.ini` 配置）：
+
+```bash
+cp frps.ini.example frps.ini
+docker compose pull
+docker compose up -d
+```
+
+维护者：公开发布 job 仅在 `main` 的非 PR 运行中执行，使用自动提供的 `GITHUB_TOKEN`
+和 `packages: write` 权限，不使用 ACR 凭证。它下载本次运行的已验证镜像，核验归档哈希、
+运行镜像配置、扫描报告和协议结果后发布，不重新构建。原有私有 ACR 发布与匿名访问拒绝检查保留。
+首次发布后，在 GitHub 包设置中将 `frp-docker` 的可见性设为 **Public**；
+公开代码仓库不会自动让新建的 GHCR 包公开。
+
 ### 前置条件
 
 - 一台云服务器（Debian/Ubuntu）

@@ -33,7 +33,9 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: ${{ env.CANDIDATE_IMAGE }}
-          labels: org.opencontainers.image.revision=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           provenance: false
           sbom: false
           cache-from: type=gha,scope=frp-security
@@ -69,6 +71,20 @@ jobs:
         run: python3 scripts/release_security.py validate
       - name: Export the validated image for transport recovery
         run: python3 scripts/release_security.py export
+      - name: Transfer the validated runtime to the public GHCR publisher
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: public-image-candidate-${{ github.sha }}
+          retention-days: 1
+          compression-level: 0
+          path: |
+            validated-image.tar.gz
+            candidate.json
+            trivy-image.json
+            trivy-dependencies.json
+            compat-*.json
+          if-no-files-found: error
       - name: Encrypt the recovery image archive
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -123,4 +139,39 @@ jobs:
             compat-*.json
             scripts/compatibility-result.json
             release.json
+          if-no-files-found: error
+  publish-public:
+    needs: validate-publish
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    env:
+      APP_KIND: frp
+      CANDIDATE_IMAGE: release-scan:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - name: Download the validated runtime from this run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: public-image-candidate-${{ github.sha }}
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the scanned runtime to GHCR
+        run: python3 scripts/publish_public_image.py
+      - name: Upload public release evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: public-release-${{ github.sha }}
+          path: public-release.json
           if-no-files-found: error

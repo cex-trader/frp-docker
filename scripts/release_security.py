@@ -198,10 +198,10 @@ def promote_stable():
     print('Private stable channel promoted to ' + release['digest'])
 
 
-def publish():
+def publish(repository=None, evidence_path='release.json'):
     image = validate_local()
     revision = os.environ['GITHUB_SHA']
-    repository = os.environ['ACR_IMAGE']
+    repository = repository or os.environ['ACR_IMAGE']
     expected = config_digest(image)
     reference = repository + ':sha-' + revision
     existing = subprocess.run(['docker', 'buildx', 'imagetools', 'inspect', reference, '--raw'], capture_output=True, text=True, timeout=120)
@@ -221,12 +221,13 @@ def publish():
         raise ValueError('Invalid published digest')
     reports = ['trivy-image.json', 'trivy-dependencies.json']
     release = {'source_commit': revision, 'digest': digest, 'config_digest': expected, 'image_id': image['Id'], 'app': os.environ['APP_KIND'], 'version': image['Config']['Labels']['org.opencontainers.image.version'], 'platform': 'linux/amd64', 'reports': {name: hashlib.sha256(Path(name).read_bytes()).hexdigest() for name in reports}}
-    Path('release.json').write_text(json.dumps(release, indent=2))
-    text = 'Validated private release.\nCommit: ' + revision + '\nDigest: ' + digest + '\n'
+    Path(evidence_path).write_text(json.dumps(release, indent=2))
+    text = 'Validated release.\nCommit: ' + revision + '\nDigest: ' + digest + '\n'
     print(text)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
             output.write(text)
+    return release
 
 
 if __name__ == '__main__':
