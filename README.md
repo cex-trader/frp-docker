@@ -54,6 +54,7 @@ docker compose up -d
 维护者：公开发布 job 仅在 `main` 的非 PR 运行中执行，使用自动提供的 `GITHUB_TOKEN`
 和 `packages: write` 权限，不使用 ACR 凭证。它下载本次运行的已验证镜像，核验归档哈希、
 运行镜像配置、扫描报告和协议结果后发布，不重新构建。原有私有 ACR 发布与匿名访问拒绝检查保留。
+GHCR 与 ACR 在独立 job 中并行发布，私有仓库的网络延迟不会阻塞公开镜像发布。
 首次发布后，在 GitHub 包设置中将 `frp-docker` 的可见性设为 **Public**；
 公开代码仓库不会自动让新建的 GHCR 包公开。
 
