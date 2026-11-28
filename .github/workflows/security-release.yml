@@ -56,7 +56,7 @@ jobs:
       - name: Scan complete runtime including unfixed vulnerabilities
         run: trivy image --scanners vuln --severity HIGH,CRITICAL --ignorefile /dev/null --list-all-pkgs --format json --output trivy-image.json --exit-code 1 "$CANDIDATE_IMAGE"
       - name: Scan actual dependency lockfiles
-        run: trivy fs --scanners vuln --severity HIGH,CRITICAL --ignorefile /dev/null --list-all-pkgs --format json --output trivy-dependencies.json --exit-code 1 evidence
+        run: trivy fs --include-dev-deps --scanners vuln --severity HIGH,CRITICAL --ignorefile /dev/null --list-all-pkgs --format json --output trivy-dependencies.json --exit-code 1 evidence
       - name: Legacy client compatibility with authentication
         run: |
           python3 scripts/compatibility.py frp
