@@ -68,8 +68,12 @@ jobs:
       - name: Validate coverage, patches and protocol evidence
         run: python3 scripts/release_security.py validate
       - name: Export the validated image for transport recovery
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: python3 scripts/release_security.py export
+      - name: Encrypt the recovery image archive
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          IMAGE_ARCHIVE_RECIPIENT: ${{ secrets.IMAGE_ARCHIVE_RECIPIENT }}
+        run: python3 scripts/release_security.py seal
       - name: Retain the exact validated image and evidence before publication
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -78,7 +82,7 @@ jobs:
           retention-days: 14
           compression-level: 0
           path: |
-            validated-image.tar.gz
+            validated-image.tar.gz.cms
             candidate.json
             trivy-image.json
             trivy-dependencies.json

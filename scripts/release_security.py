@@ -125,6 +125,27 @@ def export_candidate():
     print('Validated image archive and scan evidence exported')
 
 
+def seal_candidate():
+    certificate = os.environ.get('IMAGE_ARCHIVE_RECIPIENT', '')
+    if 'BEGIN CERTIFICATE' not in certificate:
+        raise ValueError('A public recovery recipient certificate is required')
+    recipient = Path('archive-recipient.pem')
+    recipient.write_text(certificate)
+    archive = Path('validated-image.tar.gz')
+    metadata = json.loads(Path('candidate.json').read_text())
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != metadata['archive_sha256']:
+        raise ValueError('Candidate archive changed before encryption')
+    encrypted = Path('validated-image.tar.gz.cms')
+    subprocess.run(['openssl', 'cms', '-encrypt', '-aes-256-cbc', '-binary',
+                    '-in', str(archive), '-out', str(encrypted), '-outform', 'DER',
+                    '-recip', str(recipient), '-keyopt', 'rsa_padding_mode:oaep',
+                    '-keyopt', 'rsa_oaep_md:sha256'], check=True, timeout=120)
+    metadata['encrypted_archive_sha256'] = hashlib.sha256(encrypted.read_bytes()).hexdigest()
+    Path('candidate.json').write_text(json.dumps(metadata, indent=2))
+    print('Validated image archive encrypted to the recovery recipient')
+
+
+
 def push_image(reference, expected):
     # Stream progress; GitHub masks the registry/repository secrets in its logs.
     # A verified manifest also allows a resumed upload or an exact archive mirror
@@ -210,10 +231,12 @@ def publish():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('command', choices=['validate', 'export', 'publish', 'promote'])
+    parser.add_argument('command', choices=['validate', 'export', 'seal', 'publish', 'promote'])
     args = parser.parse_args()
     if args.command == 'export':
         export_candidate()
+    elif args.command == 'seal':
+        seal_candidate()
     elif args.command == 'promote':
         promote_stable()
     elif args.command == 'publish':
