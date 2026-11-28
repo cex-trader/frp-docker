@@ -39,7 +39,16 @@ jobs:
           cache-from: type=gha,scope=frp-security
           cache-to: type=gha,mode=max,scope=frp-security
       - name: Export actual patched dependency lockfiles
-        run: docker buildx build --platform linux/amd64 --file Dockerfile --target evidence --output type=local,dest=evidence .
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: .
+          file: Dockerfile
+          target: evidence
+          platforms: linux/amd64
+          outputs: type=local,dest=evidence
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=frp-security
       - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
         with:
           version: v0.76.2
