@@ -105,6 +105,7 @@ try:
         srv = run('server', os.environ.get('CANDIDATE_IMAGE', 'release-scan:local'), ['frps', '-c', '/etc/frp/frps.ini'],
                   ports=['127.0.0.1:21700:17100/tcp', '127.0.0.1:21701:17101/udp', '127.0.0.1:27900:7900/tcp'],
                   mounts=[str(server) + ':/etc/frp/frps.ini:ro'], alias='frps')
+        retry(lambda: cmd(['docker','exec','-e','FIXTURE_AUTH',echo,'/usr/local/bin/echo-test','http','frps:7900'],env=dict(os.environ,FIXTURE_AUTH='fixture:'+token)))
         old = run('old-client', 'security-fixtures:local', ['/usr/local/bin/old-frpc', '-c', '/tmp-config/frpc.ini'],
                   mounts=[str(client) + ':/tmp-config/frpc.ini:ro'], alias='old-frpc')
         retry(lambda: cmd(['docker','exec',echo,'/usr/local/bin/echo-test','tcp','frps:17100']))
