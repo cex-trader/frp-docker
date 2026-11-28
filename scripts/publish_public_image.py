@@ -1,4 +1,5 @@
 """Publish the validated runtime to GHCR without any private registry credentials."""
+import argparse
 import hashlib
 import json
 import os
@@ -50,4 +51,10 @@ def publish():
 
 
 if __name__ == '__main__':
-    publish()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--restore-only', action='store_true')
+    args = parser.parse_args()
+    if args.restore_only:
+        restore_candidate()
+    else:
+        publish()
