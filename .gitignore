@@ -17,3 +17,4 @@ release.json
 validated-image.tar.gz*
 archive-recipient.pem
 candidate.json
+public-release.json
