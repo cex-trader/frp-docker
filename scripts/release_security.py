@@ -1,5 +1,8 @@
 """Validate complete scan evidence and publish the exact validated amd64 image."""
 import argparse
+import gzip
+import shutil
+import time
 import hashlib
 import io
 import json
@@ -51,7 +54,7 @@ def validate_dependencies(report, kind):
 
 
 def docker(*args, raw=False):
-    p = subprocess.run(['docker', *args], capture_output=True, check=False)
+    p = subprocess.run(['docker', *args], capture_output=True, check=False, timeout=120)
     if p.returncode:
         raise ValueError('Docker operation failed; private command output withheld')
     return p.stdout if raw else json.loads(p.stdout)
@@ -99,8 +102,79 @@ def published_config(reference):
         children = [m for m in manifest['manifests'] if m.get('platform', {}).get('architecture') == 'amd64' and m.get('platform', {}).get('os') == 'linux']
         if len(children) != 1:
             raise ValueError('Published platform does not match release')
-        manifest = docker('buildx', 'imagetools', 'inspect', reference.split(':sha-')[0] + '@' + children[0]['digest'], '--raw')
+        manifest = docker('buildx', 'imagetools', 'inspect', reference.rpartition('/')[0] + '/' + reference.rpartition('/')[2].split(':')[0].split('@')[0] + '@' + children[0]['digest'], '--raw')
     return manifest['config']['digest']
+
+
+def export_candidate():
+    image = validate_local()
+    archive = Path('validated-image.tar.gz')
+    with archive.open('wb') as destination:
+        with gzip.GzipFile(fileobj=destination, mode='wb', compresslevel=1) as compressed:
+            process = subprocess.Popen(['docker', 'image', 'save', image['Id']], stdout=subprocess.PIPE)
+            shutil.copyfileobj(process.stdout, compressed)
+            if process.wait(timeout=120):
+                raise ValueError('Validated image archive export failed')
+    reports = ['trivy-image.json', 'trivy-dependencies.json']
+    candidate = {'source_commit': os.environ['GITHUB_SHA'], 'image_id': image['Id'],
+                 'config_digest': config_digest(image), 'platform': 'linux/amd64',
+                 'version': image['Config']['Labels']['org.opencontainers.image.version'],
+                 'archive_sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
+                 'reports': {name: hashlib.sha256(Path(name).read_bytes()).hexdigest() for name in reports}}
+    Path('candidate.json').write_text(json.dumps(candidate, indent=2))
+    print('Validated image archive and scan evidence exported')
+
+
+def push_image(reference, expected):
+    # Stream progress; GitHub masks the registry/repository secrets in its logs.
+    # A verified manifest also allows a resumed upload or an exact archive mirror
+    # to finish publication without waiting for a stalled duplicate layer upload.
+    process = subprocess.Popen(['docker', 'push', reference])
+    deadline = time.monotonic() + 1200
+    finished_at = None
+    try:
+        while True:
+            try:
+                if published_config(reference) == expected:
+                    return
+            except (ValueError, subprocess.TimeoutExpired):
+                pass
+            if process.poll() is not None:
+                if finished_at is None:
+                    finished_at = time.monotonic()
+                elif time.monotonic() - finished_at > 30:
+                    raise ValueError('Image push ended before the validated manifest was available')
+            if time.monotonic() > deadline:
+                raise ValueError('Image publication exceeded its deadline')
+            time.sleep(10)
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+
+def promote_stable():
+    revision = os.environ['GITHUB_SHA']
+    release = json.loads(Path('release.json').read_text())
+    if release['source_commit'] != revision or release['platform'] != 'linux/amd64':
+        raise ValueError('Stable channel source revision or platform mismatch')
+    repository = os.environ['ACR_IMAGE']
+    source = repository + '@' + release['digest']
+    if published_config(source) != release['config_digest']:
+        raise ValueError('Stable channel image differs from validated release')
+    subprocess.run(['python3', 'scripts/check_private_image.py'], check=True,
+                   env=dict(os.environ, IMAGE_REPOSITORY=repository, IMAGE_TAG='sha-' + revision))
+    docker('buildx', 'imagetools', 'create', '--prefer-index=false', '--tag', repository + ':stable', source, raw=True)
+    current = docker('buildx', 'imagetools', 'inspect', repository + ':stable', '--format', '{{json .Manifest}}')
+    if current['digest'] != release['digest']:
+        raise ValueError('Stable channel digest differs from validated commit release')
+    release['channel'] = 'stable'
+    Path('release.json').write_text(json.dumps(release, indent=2))
+    print('Private stable channel promoted to ' + release['digest'])
 
 
 def publish():
@@ -109,7 +183,7 @@ def publish():
     repository = os.environ['ACR_IMAGE']
     expected = config_digest(image)
     reference = repository + ':sha-' + revision
-    existing = subprocess.run(['docker', 'buildx', 'imagetools', 'inspect', reference, '--raw'], capture_output=True, text=True)
+    existing = subprocess.run(['docker', 'buildx', 'imagetools', 'inspect', reference, '--raw'], capture_output=True, text=True, timeout=120)
     if existing.returncode == 0:
         if published_config(reference) != expected:
             raise ValueError('Immutable commit tag already points to a different image')
@@ -117,7 +191,7 @@ def publish():
         if not any(message in existing.stderr.lower() for message in ('manifest unknown', 'not found', 'no such manifest')):
             raise ValueError('Could not verify commit tag availability; publication blocked')
         docker('tag', image['Id'], reference, raw=True)
-        docker('push', reference, raw=True)
+        push_image(reference, expected)
     if published_config(reference) != expected:
         raise ValueError('Published runtime differs from scanned image')
     descriptor = docker('buildx', 'imagetools', 'inspect', reference, '--format', '{{json .Manifest}}')
@@ -136,9 +210,13 @@ def publish():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('command', choices=['validate', 'publish'])
+    parser.add_argument('command', choices=['validate', 'export', 'publish', 'promote'])
     args = parser.parse_args()
-    if args.command == 'publish':
+    if args.command == 'export':
+        export_candidate()
+    elif args.command == 'promote':
+        promote_stable()
+    elif args.command == 'publish':
         publish()
     else:
         validate_local()

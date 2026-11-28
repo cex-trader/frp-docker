@@ -12,3 +12,5 @@ evidence/
 trivy-*.json
 compat-*.json
 release.json
+
+.local/

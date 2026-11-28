@@ -44,3 +44,21 @@ class ReleaseGateTests(unittest.TestCase):
    self.assertEqual(gate.published_config('repo:sha-abcd'),'sha256:actual')
 
 if __name__=='__main__': unittest.main()
+
+class StableChannelTests(unittest.TestCase):
+ def test_revision_mismatch_blocks_promotion(self):
+  import json,os
+  with patch.dict(os.environ,{'GITHUB_SHA':'a'*40}), patch.object(gate.Path,'read_text',return_value=json.dumps({'source_commit':'b'*40,'platform':'linux/amd64'})), patch.object(gate,'docker') as docker:
+   with self.assertRaises(ValueError):gate.promote_stable()
+   docker.assert_not_called()
+ def test_unvalidated_remote_config_blocks_promotion(self):
+  import json,os
+  release={'source_commit':'a'*40,'platform':'linux/amd64','digest':'sha256:approved','config_digest':'sha256:expected'}
+  with patch.dict(os.environ,{'GITHUB_SHA':'a'*40,'ACR_IMAGE':'registry.invalid/private/frp'}), patch.object(gate.Path,'read_text',return_value=json.dumps(release)), patch.object(gate,'published_config',return_value='sha256:other'), patch.object(gate,'docker') as docker:
+   with self.assertRaises(ValueError):gate.promote_stable()
+   docker.assert_not_called()
+ def test_verified_manifest_completes_a_duplicate_upload(self):
+  process=__import__('unittest').mock.Mock();process.poll.return_value=None
+  with patch.object(gate.subprocess,'Popen',return_value=process),patch.object(gate,'published_config',return_value='sha256:expected'):
+   gate.push_image('registry.invalid/private/frp:sha-test','sha256:expected')
+   process.terminate.assert_called_once()
