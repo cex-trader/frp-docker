@@ -112,7 +112,7 @@ jobs:
           if-no-files-found: error
   publish-private:
     needs: validate-publish
-    if: always() && !cancelled() && needs.validate-publish.outputs.public-candidate-ready == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: always() && !cancelled() && needs.validate-publish.outputs.public-candidate-ready == 'true' && github.repository == 'cex-trader/frp-docker' && github.actor == 'cex-trader' && github.triggering_actor == 'cex-trader' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -170,7 +170,7 @@ jobs:
   publish-public:
     needs: validate-publish
     # A private registry outage must not block an already validated public image.
-    if: always() && !cancelled() && needs.validate-publish.outputs.public-candidate-ready == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: always() && !cancelled() && needs.validate-publish.outputs.public-candidate-ready == 'true' && github.repository == 'cex-trader/frp-docker' && github.actor == 'cex-trader' && github.triggering_actor == 'cex-trader' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
