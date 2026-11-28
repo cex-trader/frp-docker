@@ -9,6 +9,9 @@ class ReleaseGateTests(unittest.TestCase):
   self.report={'SchemaVersion':2,'Metadata':{'ImageID':'sha256:validated'},'Results':[{'Class':'os-pkgs','Packages':[{'Name':'libssl3','Version':'3.5.9-r1'}]},{'Type':'gobinary','Packages':[{'Name':'github.com/go-jose/go-jose/v4','Version':'v4.1.9'}]}]}
  def test_complete_patched_scan_passes(self):
   self.assertEqual(gate.validate_report(self.report,self.image,'frp'),'sha256:validated')
+ def test_unversioned_main_module_does_not_hide_patched_dependencies(self):
+  self.report['Results'][1]['Packages'].append({'Name':'github.com/fatedier/frp'})
+  gate.validate_report(self.report,self.image,'frp')
  def test_unfixed_high_blocks(self):
   self.report['Results'][0]['Vulnerabilities']=[{'Severity':'HIGH','FixedVersion':''}]
   with self.assertRaises(ValueError): gate.validate_report(self.report,self.image,'frp')

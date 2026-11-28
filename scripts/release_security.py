@@ -32,7 +32,7 @@ def validate_report(report, image, kind):
     binary = [r for r in results if r.get('Type') == language and r.get('Packages')]
     if not binary:
         raise ValueError('Missing application binary dependency coverage')
-    packages = {(p['Name'], p['Version']) for r in binary for p in r['Packages']}
+    packages = {(p['Name'], p.get('Version', '')) for r in binary for p in r['Packages']}
     required = {('github.com/go-jose/go-jose/v4', 'v4.1.9')} if kind == 'frp' else {(name, '0.26.2') for name in ('hickory-net', 'hickory-proto', 'hickory-resolver')}
     if not required.issubset(packages):
         raise ValueError('Required dependency patches are absent from the runtime binary')
