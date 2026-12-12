@@ -23,7 +23,7 @@ RUN mkdir -p /evidence/web && cp go.mod go.sum /evidence/ && cp web/package.json
 FROM scratch AS evidence
 COPY --from=build /evidence/ /
 
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime
 RUN apk add --no-cache --upgrade ca-certificates libcrypto3=3.5.9-r1 libssl3=3.5.9-r1
 COPY --from=build /out/frps /out/frpc /usr/local/bin/
 WORKDIR /etc/frp
